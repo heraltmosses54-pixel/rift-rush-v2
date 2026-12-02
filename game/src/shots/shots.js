@@ -1,96 +1,132 @@
-// Screenshot staging: ?shot=cover|title|boss|end&seed=N plays the real
-// rules forward from a fresh world for a fixed time, steered by the
-// autopilot, so each frame is what a short game really looks like and
-// the same seed always gives the same frame.
+// Screenshot staging: ?shot=cover|title|boss|end&seed=N plays a real
+// run forward from a fresh world, steered by the daredevil autopilot,
+// so every frame is what a score-chasing game really looks like —
+// score, combo, multiplier and lives all come from the simulation,
+// never typed in. The RNG is re-seeded from the world seed first, so
+// the same seed always gives the same frame, and the cover/boss
+// staging can search the whole run for its best moment and then
+// replay to exactly that tick.
 import { CFG } from '../config.js';
+import { makeRng } from '../core/random.js';
 import { resetWorld, startGame, step } from '../world/world.js';
 import { setupWave } from '../waves/director.js';
+import { bannerVisible } from '../waves/banner.js';
 import { pilotInput } from './autopilot.js';
 import { field } from '../core/field.js';
 import { predictArc } from '../physics/arc.js';
 
-const COVER_SECONDS = 16;
-const BOSS_SECONDS = 4;
-const END_LIMIT_SECONDS = 600;
+const RUN_LIMIT_SECONDS = 600;
+const DAREDEVIL = { daredevil: true };
+
+function arcInFrame(world) {
+  const pts = predictArc(world.ship, world.wells);
+  for (let j = 0; j < pts.length; j += 3) {
+    if (pts[j].x < 20 || pts[j].x > field.w - 20 || pts[j].y < 20 || pts[j].y > field.h - 20) return false;
+  }
+  return true;
+}
+
+function shipCentral(world) {
+  const s = world.ship;
+  return s.x > 180 && s.x < field.w - 180 && s.y > 190 && s.y < field.h - 140;
+}
+
+function visiblePopups(world) {
+  return world.score.popups.filter((p) => 1 - p.t / p.life > 0.2).length;
+}
+
+/** No well or ring centre behind the top-centre HUD text. */
+function hudClear(world) {
+  const blocked = (e) => e.x > 320 && e.x < field.w - 320 && e.y < 140;
+  return !world.wells.some(blocked) && !world.rings.some(blocked);
+}
+
+/** Frame quality for the cover: deep run, big numbers, dense field. */
+function coverQuality(world) {
+  if (world.wave < 5 || world.lives < 2 || world.combo.n < 4) return -1;
+  if (world.mult.value < 1.5 || visiblePopups(world) > 3) return -1;
+  if (bannerVisible(world.banner) || !shipCentral(world) || !arcInFrame(world)) return -1;
+  const gold = world.rings.some((r) => r.gold && !r.passed) ? 3 : 0;
+  const hudPenalty = hudClear(world) ? 0 : 4;
+  return world.score.value / 1000 + world.combo.n + world.mult.value * 6
+    + visiblePopups(world) * 2 + gold - hudPenalty;
+}
+
+/** Frame quality for the boss shot: a boss wave, mid-fight. */
+function bossQuality(world) {
+  if (world.wave % CFG.BOSS_EVERY !== 0 || world.lives < 2 || world.combo.n < 3) return -1;
+  if (bannerVisible(world.banner) || !shipCentral(world) || !arcInFrame(world)) return -1;
+  const overdrive = world.ship.overdriveT > 0 ? 6 : 0;
+  const hudPenalty = hudClear(world) ? 0 : 4;
+  return world.score.value / 1000 + world.combo.n + world.mult.value * 6
+    + visiblePopups(world) + overdrive - hudPenalty;
+}
+
+/**
+ * Play a full run, remember the tick with the best frame quality, then
+ * replay the identical run to that tick. Falls back to the run's end
+ * if no frame qualifies.
+ */
+function stageBestFrame(world, quality) {
+  const runOnce = (stopAtStep) => {
+    world.rng = makeRng(world.seed);
+    startGame(world);
+    let bestStep = -1;
+    let bestQuality = -1;
+    const limit = stopAtStep >= 0 ? stopAtStep : RUN_LIMIT_SECONDS / CFG.STEP;
+    for (let i = 1; i <= limit; i += 1) {
+      step(world, pilotInput(world, DAREDEVIL), CFG.STEP);
+      if (world.screen !== 'play') break;
+      if (stopAtStep < 0) {
+        const q = quality(world);
+        if (q > bestQuality) { bestQuality = q; bestStep = i; }
+      }
+    }
+    return bestStep;
+  };
+  const bestStep = runOnce(-1);
+  if (bestStep > 0) runOnce(bestStep);
+  return world.screen;
+}
 
 /**
  * Stage the named scene on `world` and return the screen to draw.
- * cover: wave 2, mid-play, gold ring + combo + multiplier visible.
- * title: the title screen over a fresh wave 1 field.
- * boss: wave 5, supermassive well + orbiting rings, overdrive burning.
- * end: played until the ship dies, game over with final score + cause.
+ * cover: the best moment of a real deep run — late wave, big score,
+ *   high combo, risk multiplier up, gold ring on screen.
+ * title: the title screen over a boss-wave field.
+ * boss: the best boss-wave moment of a real run.
+ * end: a real run played to game over, final score and cause shown.
  */
 export function stageShot(name, world, coverSecs) {
-  resetWorld(world);
   if (name === 'title') {
+    world.rng = makeRng(world.seed);
+    resetWorld(world);
+    setupWave(world, 5);
     world.screen = 'title';
     return 'title';
   }
   if (name === 'boss') {
-    world.screen = 'play';
-    setupWave(world, 5);
-    world.ship.overdriveT = CFG.OVERDRIVE_SECS;
-    world.combo.n = 6;
-    for (let i = 0; i < BOSS_SECONDS / CFG.STEP; i += 1) {
-      // Re-apply overdrive each second so the burn is visible in frame.
-      if (i % 60 === 0) world.ship.overdriveT = CFG.OVERDRIVE_SECS;
-      step(world, pilotInput(world), CFG.STEP);
-      if (world.screen !== 'play') break;
-    }
-    return world.screen;
+    return stageBestFrame(world, bossQuality);
   }
   if (name === 'end') {
+    world.rng = makeRng(world.seed);
     startGame(world);
-    for (let i = 0; i < END_LIMIT_SECONDS / CFG.STEP; i += 1) {
-      step(world, pilotInput(world, { reckless: true }), CFG.STEP);
+    for (let i = 0; i < RUN_LIMIT_SECONDS / CFG.STEP; i += 1) {
+      step(world, pilotInput(world, DAREDEVIL), CFG.STEP);
       if (world.screen === 'over') break;
     }
     return world.screen;
   }
-  // cover (default): wave 2 with a gold ring, combo already built.
-  // A fixed time (?t=N) plays that many seconds. Otherwise the staging
-  // searches forward (up to 60s) for the first good moment: the arc's
-  // label shows (mult > 1.2), the ship is central and alive with both
-  // skiffs, the arc stays in frame, at most one score popup is visible,
-  // and a gold ring is still on screen. Falls back to the 16s frame.
-  world.screen = 'play';
-  setupWave(world, 2);
-  world.combo.n = 4;
-  const coverSeconds = coverSecs || COVER_SECONDS;
+  // cover (default). A fixed time (?t=N) plays that many seconds of a
+  // real run; otherwise the best frame of the run is staged.
   if (coverSecs) {
-    for (let i = 0; i < coverSeconds / CFG.STEP; i += 1) {
-      step(world, pilotInput(world), CFG.STEP);
+    world.rng = makeRng(world.seed);
+    startGame(world);
+    for (let i = 0; i < coverSecs / CFG.STEP; i += 1) {
+      step(world, pilotInput(world, DAREDEVIL), CFG.STEP);
       if (world.screen !== 'play') break;
     }
     return world.screen;
   }
-  let found = false;
-  for (let i = 0; i < 60 / CFG.STEP && !found; i += 1) {
-    step(world, pilotInput(world), CFG.STEP);
-    if (world.screen !== 'play') break;
-    if (world.lives < 2 || world.mult.value <= 1.2) continue;
-    const s = world.ship;
-    if (s.x < 150 || s.x > field.w - 150 || s.y < 160 || s.y > field.h - 120) continue;
-    const pts = predictArc(s, world.wells);
-    let arcIn = true;
-    for (let j = 0; j < pts.length; j += 3) {
-      if (pts[j].x < 20 || pts[j].x > field.w - 20 || pts[j].y < 20 || pts[j].y > field.h - 20) { arcIn = false; break; }
-    }
-    if (!arcIn) continue;
-    const popups = world.score.popups.filter((p) => 1 - p.t / p.life > 0.2);
-    if (popups.length > 1) continue;
-    if (!world.rings.some((r) => r.gold && !r.passed)) continue;
-    found = true;
-  }
-  if (!found) {
-    resetWorld(world);
-    world.screen = 'play';
-    setupWave(world, 2);
-    world.combo.n = 4;
-    for (let i = 0; i < COVER_SECONDS / CFG.STEP; i += 1) {
-      step(world, pilotInput(world), CFG.STEP);
-      if (world.screen !== 'play') break;
-    }
-  }
-  return world.screen;
+  return stageBestFrame(world, coverQuality);
 }
