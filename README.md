@@ -1,3 +1,7 @@
+[![Make.fun](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/c/best-arcade-game-20261201-2000)
+[![Rank](https://make.fun/badge/best-arcade-game-20261201-2000/heraltmosses54-pixel/rift-rush-v2/rank.svg)](https://make.fun/c/best-arcade-game-20261201-2000)
+[![Reward](https://make.fun/badge/best-arcade-game-20261201-2000/heraltmosses54-pixel/rift-rush-v2/reward.svg)](https://make.fun/c/best-arcade-game-20261201-2000)
+
 # RIFT RUSH v2 — Gravity Slingshot Arcade (depth build)
 
 Pilot a skiff through collapsing rings, slingshot around gravity wells.
