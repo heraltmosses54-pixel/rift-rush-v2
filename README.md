@@ -2,7 +2,7 @@
 [![Rank](https://make.fun/badge/best-arcade-game-20261201-2000/heraltmosses54-pixel/rift-rush-v2/rank.svg)](https://make.fun/c/best-arcade-game-20261201-2000)
 [![Reward](https://make.fun/badge/best-arcade-game-20261201-2000/heraltmosses54-pixel/rift-rush-v2/reward.svg)](https://make.fun/c/best-arcade-game-20261201-2000)
 
-# RIFT RUSH v2 — Gravity Slingshot Arcade (depth build)
+# RIFT RUSH — gravity slingshot arcade: 5 wells, 8 rings, gold rings x3, boss well every 5 waves, overdrive, combos pay, risk x1-x5
 
 Pilot a skiff through collapsing rings, slingshot around gravity wells.
 One rule: steer, slingshot, don't crash. Not a shooter — no bullets, ever.
