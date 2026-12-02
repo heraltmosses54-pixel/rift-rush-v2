@@ -7,7 +7,7 @@ import { makeRng } from '../core/random.js';
 export function createBackground(seed) {
   const rng = makeRng(seed ^ 0x9e3779b9);
   const stars = [];
-  for (let i = 0; i < 130; i += 1) {
+  for (let i = 0; i < 175; i += 1) {
     stars.push({
       x: rng.range(0, 1), y: rng.range(0, 1),
       r: rng.range(0.5, 1.9),
@@ -21,7 +21,7 @@ export function createBackground(seed) {
     glows.push({
       x: rng.range(0.1, 0.9), y: rng.range(0.1, 0.9),
       r: rng.range(0.25, 0.5),
-      color: rng.pick(['rgba(88,60,180,0.20)', 'rgba(30,90,140,0.18)', 'rgba(150,50,120,0.15)', 'rgba(40,120,110,0.14)']),
+      color: rng.pick(['rgba(110,75,220,0.32)', 'rgba(40,120,185,0.29)', 'rgba(195,65,155,0.24)', 'rgba(50,160,145,0.22)']),
     });
   }
   return { stars, glows };
@@ -29,9 +29,9 @@ export function createBackground(seed) {
 
 export function drawBackground(ctx, bg, t) {
   const g = ctx.createLinearGradient(0, 0, 0, field.h);
-  g.addColorStop(0, '#070818');
-  g.addColorStop(0.55, '#0b0620');
-  g.addColorStop(1, '#12082a');
+  g.addColorStop(0, '#0a0a24');
+  g.addColorStop(0.55, '#100830');
+  g.addColorStop(1, '#1a0c3a');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, field.w, field.h);
   for (let i = 0; i < bg.glows.length; i += 1) {
