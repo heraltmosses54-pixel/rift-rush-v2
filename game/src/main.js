@@ -25,6 +25,8 @@ window.addEventListener('resize', () => { ctx = fitCanvas(canvas); render(); });
 const params = new URLSearchParams(window.location.search);
 const seed = Number(params.get('seed') || '1') || 1;
 const shot = params.get('shot');
+// &t=N overrides the cover staging time (seconds) — shots-only, no gameplay change.
+const coverSecs = Number(params.get('t') || '0');
 const input = createInput(canvas);
 const world = createWorld(seed);
 const clock = createClock();
@@ -58,7 +60,7 @@ function frame(now) {
 
 window.RR = { world, input, startGame };
 if (shot) {
-  stageShot(shot, world);
+  stageShot(shot, world, coverSecs > 0 ? coverSecs : undefined);
   render();
   render();
   window.__shotReady = true;
